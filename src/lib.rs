@@ -35,7 +35,7 @@ fn st() -> &'static mut State {
     unsafe { (*(&raw mut STATE)).as_mut().unwrap_unchecked() }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn init(w: i32, h: i32, seed: u32) {
     let s = State {
         game: Game::new(w, h, seed as u64 * 2654435761 + 7),
@@ -75,12 +75,12 @@ impl State {
     }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn set_dir(d: i32) {
     st().game.set_dir(d)
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn tick() -> u32 {
     let s = st();
     let (dx, dy) = (s.game.x, s.game.y);
@@ -103,31 +103,31 @@ pub extern "C" fn tick() -> u32 {
     ev
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn score() -> u32 {
     st().game.score
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn lives() -> u32 {
     st().game.lives
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn level() -> u32 {
     st().game.level
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn percent() -> u32 {
     st().game.percent()
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fb_ptr() -> *const u32 {
     st().fb.as_ptr()
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fb_w() -> i32 {
     st().game.w * CELL
 }
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn fb_h() -> i32 {
     st().game.h * CELL
 }
@@ -184,7 +184,7 @@ fn plot(fb: &mut [u32], fw: i32, fh: i32, x: i32, y: i32, c: u32, t: u32) {
 }
 
 /// alpha: 0..=255 interpolation between previous and current tick.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub extern "C" fn render(alpha: u32) {
     let s = st();
     s.frame = s.frame.wrapping_add(1);

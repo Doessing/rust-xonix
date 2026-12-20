@@ -2,29 +2,42 @@ name: deploy
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
-concurrency: { group: pages, cancel-in-progress: true }
+concurrency: { group: "pages-${{ github.ref }}", cancel-in-progress: true }
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: rustup target add wasm32-unknown-unknown
-      - run: sudo apt-get install -y binaryen
+      - name: Install binaryen (wasm-opt)
+        env:
+          BINARYEN: version_134.a
+          BINARYEN_SHA256: 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd
+        run: |
+          f="binaryen-$BINARYEN-x86_64-linux.tar.gz"
+          curl -sSLO "https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/$f"
+          echo "$BINARYEN_SHA256  $f" | sha256sum -c
+          tar -xzf "$f"
+          echo "$PWD/binaryen-$BINARYEN/bin" >> "$GITHUB_PATH"
+      - run: wasm-opt --version
       - run: cargo test
       - run: ./build.sh
         env:
           CNAME: ${{ vars.CNAME }}
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
         with: { path: dist }
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
