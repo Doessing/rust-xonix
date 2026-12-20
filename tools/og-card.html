@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;background:radial-gradient(90% 120% at 70% 50%,#141a3a 0%,#05060f 70%);font:700 14px ui-monospace,"Cascadia Mono",Menlo,Consolas,monospace;color:#00e5e0;position:relative}
+#scr{position:absolute;right:48px;top:50%;transform:translateY(-50%);border-radius:10px;overflow:hidden;box-shadow:0 0 0 1px #5ff4,0 0 0 3px #05060f,0 0 0 4px #a6f3,0 10px 60px #00e5e044,0 0 120px #b46eff33}
+#scr canvas{display:block;position:absolute;inset:0;width:100%;height:100%}
+#cv{image-rendering:pixelated;position:relative!important}
+#gl{filter:blur(5px) saturate(1.4);mix-blend-mode:screen;opacity:.5}
+#crt{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#0000 0 2px,#00000014 2px 3px),radial-gradient(120% 120% at 50% 50%,#0000 65%,#0006 100%)}
+#txt{position:absolute;left:56px;top:50%;transform:translateY(-50%);width:400px}
+h1{font-size:92px;letter-spacing:.14em;color:#fff;text-shadow:4px 4px 0 #ff3cc8,-4px -4px 0 #00e5e0,0 0 30px #00e5e0aa}
+p{margin-top:26px;font-size:21px;line-height:1.5;letter-spacing:.06em;color:#bff}
+.cta{margin-top:30px;color:#ffec5a;font-size:19px;letter-spacing:.12em}
+.url{margin-top:10px;color:#9ffa;font-size:15px;letter-spacing:.1em}
+</style>
+<div id="txt"><h1>XONIX</h1><p>The DOS classic,<br>in your pocket.<br>Swipe to steer.</p><div class="cta">&#9654; PLAY IN YOUR BROWSER</div><div class="url">xonix.dossing.net</div></div>
+<div id="scr"><canvas id="cv"></canvas><canvas id="gl"></canvas><div id="crt"></div></div>
+<script>
+window.made = (async () => {
+  const {instance:{exports:X}} = await WebAssembly.instantiateStreaming(fetch('xonix.wasm'), {});
+  const W = 60, H = 44, U = 1, R = 2, D = 3, L = 4;
+  const run = (dir, n) => { X.set_dir(dir); for (let i = 0; i < n; i++) { X.tick(); if (X.lives() < 3) return false; } return true; };
+  for (let seed = 1; seed < 500; seed++) {
+    X.init(W, H, seed);
+    const moves = [[L,30],[R,9],[D,45],[U,45],[R,9],[D,45],[R,32],[U,15],[L,12],[U,30]];
+    if (moves.every(([d, n]) => run(d, n)) && X.percent() >= 30) {
+      for (let i = 0; i < 160; i++) { X.tick(); if (X.lives() < 3) break; }
+      if (X.lives() === 3 && !(run(R, 4) && run(D, 9) && run(R, 5) && run(L, 14) && run(D, 4))) continue;
+      if (X.lives() < 3) continue;
+      const cv = document.getElementById('cv'), gl = document.getElementById('gl'), scr = document.getElementById('scr');
+      cv.width = X.fb_w(); cv.height = X.fb_h(); gl.width = cv.width >> 1; gl.height = cv.height >> 1;
+      const k = 530 / cv.height; scr.style.width = cv.width * k + 'px'; scr.style.height = cv.height * k + 'px';
+      for (let i = 0; i < 40; i++) X.render(255);
+      const img = new ImageData(new Uint8ClampedArray(X.memory.buffer, X.fb_ptr(), cv.width * cv.height * 4).slice(), cv.width);
+      cv.getContext('2d').putImageData(img, 0, 0);
+      gl.getContext('2d').drawImage(cv, 0, 0, gl.width, gl.height);
+      return {seed, pct: X.percent()};
+    }
+  }
+  return null;
+})();
+</script>
