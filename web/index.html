@@ -53,7 +53,7 @@ body.pad #tg{border-color:var(--m);color:#fff}
 </head>
 <body>
 <div id="app">
-  <div id="hud"><span>SCORE <b id="sc">0</b></span><span class="lv">LV <b id="lv">1</b></span><span><b id="pc">0</b>/75%</span><span id="li">&#9829;&#9829;&#9829;</span><button id="tg">PAD</button></div>
+  <div id="hud"><span>SCORE <b id="sc">0</b></span><span class="lv">LV <b id="lv">0</b></span><span><b id="pc">0</b>/75%</span><span id="li">&#9829;&#9829;&#9829;</span><button id="tg">PAD</button></div>
   <div id="bar"><i id="pb"></i></div>
   <div id="stage">
     <div id="scr"><canvas id="cv"></canvas><canvas id="gl"></canvas><div id="crt"></div></div><div id="toast"></div>
@@ -97,7 +97,7 @@ function buzz(p){ try{navigator.vibrate&&navigator.vibrate(p)}catch(e){} }
 function start(){
   if(!X)return;
   if(!running){ newGame(); running=true; }
-  if(X.level()===1&&X.score()===0) toast('LEVEL 1');
+  if(X.level()===0&&X.score()===0) toast('LEVEL 0');
   paused=false; ov.classList.add('h'); last=performance.now(); acc=0;
 }
 function pause(){ if(running&&!paused){ paused=true; show('PAUSED','TAP TO RESUME'); } }

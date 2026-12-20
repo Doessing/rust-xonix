@@ -62,7 +62,7 @@ impl Game {
             land: Vec::new(),
             score: 0,
             lives: 3,
-            level: 1,
+            level: 0,
             over: false,
             freeze: 0,
             pending_level: false,
@@ -120,7 +120,7 @@ impl Game {
             let dy = if self.rand(2) == 0 { -1 } else { 1 };
             self.sea.push(Ball { x, y, dx, dy, px: x, py: y });
         }
-        let n_land = 1 + self.level / 3;
+        let n_land = if self.level == 0 { 0 } else { 1 + self.level / 3 };
         for i in 0..n_land {
             // Start on the bottom border, spread out, away from the player.
             let x = (self.w / (n_land as i32 + 1)) * (i as i32 + 1);
@@ -199,7 +199,7 @@ impl Game {
         if ev & EV_DEATH != 0 {
             ev |= self.die();
         } else if ev & EV_FILL != 0 && self.percent() >= WIN_PERCENT {
-            self.score += 1000 * self.level;
+            self.score += 1000 * self.level.max(1);
             self.pending_level = true;
             self.freeze = FREEZE_TICKS * 2;
             ev |= EV_LEVEL;
@@ -419,6 +419,15 @@ mod tests {
         g.tick();
         assert_eq!(g.lives, lives - 1);
         assert!(g.grid.iter().all(|&c| c != TRAIL));
+    }
+
+    #[test]
+    fn level_zero_has_no_land_ball() {
+        let mut g = Game::new(40, 40, 7);
+        assert_eq!((g.level, g.sea.len(), g.land.len()), (0, 1, 0));
+        g.level = 1;
+        g.setup_level();
+        assert_eq!((g.sea.len(), g.land.len()), (2, 1));
     }
 
     #[test]
