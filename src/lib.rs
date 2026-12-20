@@ -137,14 +137,13 @@ const fn rgb(r: u32, g: u32, b: u32) -> u32 {
     0xff00_0000 | (b << 16) | (g << 8) | r
 }
 const SEA_A: u32 = rgb(6, 7, 20);
-const SEA_B: u32 = rgb(12, 14, 36);
-const SEA_WAVE: u32 = rgb(20, 26, 62);
+const SEA_B: u32 = rgb(18, 22, 48);
 const LAND_EDGE_A: u32 = rgb(40, 255, 235);
 const LAND_EDGE_B: u32 = rgb(190, 110, 255);
 const LAND_IN_A: u32 = rgb(0, 62, 74);
 const LAND_IN_B: u32 = rgb(46, 22, 88);
 const TRAIL_C: u32 = rgb(255, 50, 190);
-const TRAIL_HI: u32 = rgb(255, 190, 245);
+const TRAIL_HI: u32 = rgb(255, 120, 215);
 const FLASH: u32 = rgb(255, 255, 255);
 const PLAYER: u32 = rgb(255, 255, 255);
 const PLAYER_CORE: u32 = rgb(255, 50, 190);
@@ -189,11 +188,10 @@ fn plot(fb: &mut [u32], fw: i32, fh: i32, x: i32, y: i32, c: u32, t: u32) {
 pub extern "C" fn render(alpha: u32) {
     let s = st();
     s.frame = s.frame.wrapping_add(1);
-    let frame = s.frame as i32;
     let g = &s.game;
     let (fw, fh) = (g.w * CELL, g.h * CELL);
     let fb = &mut s.fb[..];
-    let pulse = ((s.frame / 4) % 2) as i32;
+    let pulse = ((s.frame / 30) % 2) as i32;
     let span = (g.w + g.h) as u32;
 
     for cy in 0..g.h {
@@ -209,7 +207,6 @@ pub extern "C" fn render(alpha: u32) {
             for py in 0..CELL {
                 let row = ((cy * CELL + py) * fw + cx * CELL) as usize;
                 for px in 0..CELL {
-                    let (gx, gy) = (cx * CELL + px, cy * CELL + py);
                     let c = match cell {
                         LAND => {
                             let coast = (n && py == 0)
@@ -220,30 +217,23 @@ pub extern "C" fn render(alpha: u32) {
                                 edge_c
                             } else if px == 0 || py == 0 {
                                 add(in_c, edge_c, 40)
-                            } else if (gx ^ gy) & 3 == 0 {
-                                add(in_c, edge_c, 18)
                             } else {
                                 in_c
                             };
                             if fl > 0 && fl <= FLASH_LEN {
-                                c = mix(c, FLASH, fl as u32 * 255 / FLASH_LEN as u32);
+                                c = mix(c, FLASH, fl as u32 * 170 / FLASH_LEN as u32);
                             }
                             c
                         }
                         TRAIL => {
-                            if (px + py + pulse) % 3 == 0 {
+                            if (1..CELL - 1).contains(&px) && (1..CELL - 1).contains(&py) {
                                 TRAIL_HI
                             } else {
                                 TRAIL_C
                             }
                         }
                         _ => {
-                            let wave = (gx + gy * 2 + frame / 2).rem_euclid(96);
-                            if wave < 3 && gy % 3 != 2 {
-                                SEA_WAVE
-                            } else if gy % 3 == 2 {
-                                SEA_A
-                            } else if (gx + gy) % 4 == 0 {
+                            if px == CELL / 2 && py == CELL / 2 {
                                 SEA_B
                             } else {
                                 SEA_A
@@ -290,7 +280,7 @@ pub extern "C" fn render(alpha: u32) {
         }
     }
 
-    if !(g.freeze > 0 && (s.frame / 6) % 2 == 0) && !g.over {
+    if !(g.freeze > 0 && (s.frame / 10) % 2 == 0) && !g.over {
         let (ox, oy) = (lerp(g.px, g.x), lerp(g.py, g.y));
         for py in -1..=CELL {
             for px in -1..=CELL {
