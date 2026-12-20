@@ -14,7 +14,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: rustup target add wasm32-unknown-unknown
-      - run: sudo apt-get install -y binaryen
+      - name: Install binaryen (wasm-opt)
+        env:
+          BINARYEN: version_134.a
+        run: |
+          f=binaryen-$BINARYEN-x86_64-linux.tar.gz
+          curl -sSLO https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/$f
+          curl -sSL https://github.com/WebAssembly/binaryen/releases/download/$BINARYEN/$f.sha256 | sha256sum -c
+          tar -xzf $f
+          echo "$PWD/binaryen-$BINARYEN/bin" >> "$GITHUB_PATH"
       - run: cargo test
       - run: ./build.sh
         env:
