@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#05060f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Xonix - the DOS classic, in your pocket. Rust + WebAssembly.">
+<title>XONIX</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preload" href="xonix.wasm" as="fetch" type="application/wasm" crossorigin>
+<style>
+:root{--c:#00e5e0;--m:#ff3cc8;--y:#ffec5a;--bg:#05060f;--f:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,monospace}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{height:100%;background:var(--bg);color:var(--c);font:600 14px/1 var(--f);overflow:hidden;overscroll-behavior:none;touch-action:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#hud{width:100%;max-width:var(--gw);display:flex;justify-content:space-between;gap:8px;padding:10px 6px 8px;letter-spacing:.12em;text-transform:uppercase;font-size:13px}
+#hud b{color:#fff;font-weight:700}
+#hud .lv{color:var(--m)}
+#stage{flex:1;width:100%;display:flex;align-items:center;justify-content:center;min-height:0;position:relative}
+canvas{image-rendering:pixelated;image-rendering:crisp-edges;border-radius:6px;box-shadow:0 0 0 2px #0ff3,0 0 28px #00e5e055,0 0 80px #ff3cc822}
+#ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;background:#05060fcc;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);transition:opacity .2s}
+#ov.h{opacity:0;pointer-events:none}
+h1{font-size:clamp(44px,14vw,88px);letter-spacing:.18em;color:#fff;text-shadow:3px 3px 0 var(--m),-3px -3px 0 var(--c),0 0 24px #00e5e0aa;padding-left:.18em}
+#ov p{color:#9ff;opacity:.85;letter-spacing:.1em;font-size:12px;line-height:1.7}
+#ov .big{color:var(--y);font-size:16px;animation:bl 1s steps(2) infinite}
+@keyframes bl{50%{opacity:.2}}
+#pad{display:none;position:relative;width:168px;height:168px;margin:8px auto 14px;flex:none}
+body.pad #pad{display:block}
+#pad button{position:absolute;width:58px;height:58px;border:2px solid #00e5e066;background:#00e5e012;border-radius:12px;color:var(--c);font:700 22px var(--f);touch-action:none}
+#pad button.on{background:#ff3cc844;border-color:var(--m);color:#fff}
+#pad [data-d="1"]{left:55px;top:0}#pad [data-d="3"]{left:55px;bottom:0}#pad [data-d="4"]{left:0;top:55px}#pad [data-d="2"]{right:0;top:55px}
+#tg{position:absolute;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));background:none;border:1px solid #00e5e055;color:#9ff;border-radius:8px;padding:6px 9px;font:600 11px var(--f);letter-spacing:.1em}
+.shake{animation:sh .35s}
+@keyframes sh{20%{transform:translate(-5px,2px)}40%{transform:translate(4px,-3px)}60%{transform:translate(-3px,-1px)}80%{transform:translate(2px,2px)}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><span>SCORE <b id="sc">0</b></span><span class="lv">LV <b id="lv">1</b></span><span><b id="pc">0</b>/75%</span><span id="li">&#9829;&#9829;&#9829;</span></div>
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="ov"><h1>XONIX</h1><p id="msg">CLAIM 75% OF THE SEA.<br>DON'T LET THE BALLS TOUCH YOUR TRAIL.</p><p class="big" id="go">TAP TO START</p><p>SWIPE TO STEER &middot; ARROWS/WASD &middot; P PAUSE</p></div>
+  </div>
+  <div id="pad"><button data-d="1">&#9650;</button><button data-d="4">&#9664;</button><button data-d="2">&#9654;</button><button data-d="3">&#9660;</button></div>
+  <button id="tg">D-PAD</button>
+</div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), cv=$('cv'), cx=cv.getContext('2d',{alpha:false}), ov=$('ov'), stage=$('stage');
+const TPS0=13; let X,img,running=false,paused=false,acc=0,last=0,tps=TPS0,best=+localStorage.xbest||0;
+const ready=WebAssembly.instantiateStreaming(fetch('xonix.wasm'),{}).then(r=>X=r.instance.exports);
+
+function newGame(){
+  const r=stage.clientWidth/stage.clientHeight;
+  // Grid follows the screen: portrait phones get a tall field.
+  const c=v=>Math.max(40,Math.min(84,Math.round(v)));
+  const [w,h]=r<1?[40,c(40/r)]:[c(40*r),40];
+  X.init(w,h,(Math.random()*4e9)>>>0);
+  cv.width=X.fb_w(); cv.height=X.fb_h();
+  img=new ImageData(cv.width,cv.height); fit(); hud();
+}
+function fit(){
+  if(!cv.width)return;
+  const s=Math.min(stage.clientWidth/cv.width,stage.clientHeight/cv.height)*0.98;
+  // Integer-ish scale keeps pixels crisp when there is room.
+  const k=s>=2?Math.floor(s*2)/2:s;
+  cv.style.width=cv.width*k+'px'; cv.style.height=cv.height*k+'px';
+  document.documentElement.style.setProperty('--gw',cv.width*k+'px');
+}
+addEventListener('resize',fit);
+
+function hud(){
+  $('sc').textContent=X.score(); $('lv').textContent=X.level(); $('pc').textContent=X.percent();
+  $('li').innerHTML='&#9829;'.repeat(X.lives())||'-';
+}
+function show(t,big){ $('msg').innerHTML=t; $('go').textContent=big; ov.classList.remove('h'); }
+function buzz(p){ try{navigator.vibrate&&navigator.vibrate(p)}catch(e){} }
+
+function start(){
+  if(!X)return;
+  if(!running){ newGame(); running=true; }
+  paused=false; ov.classList.add('h'); last=performance.now(); acc=0;
+}
+function pause(){ if(running&&!paused){ paused=true; show('PAUSED','TAP TO RESUME'); } }
+
+function loop(t){
+  requestAnimationFrame(loop);
+  if(!X||!img)return;
+  if(running&&!paused){
+    acc+=Math.min(t-last,250); last=t;
+    const dt=1000/tps;
+    while(acc>=dt){ acc-=dt; const e=X.tick();
+      if(e){ hud();
+        if(e&1){ buzz(120); stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
+        if(e&2) buzz(15);
+        if(e&4){ buzz([30,40,30]); tps=Math.min(TPS0+X.level(),20); }
+        if(e&8){ running=false; best=Math.max(best,X.score()); localStorage.xbest=best;
+          show('GAME OVER<br>SCORE '+X.score()+' &middot; BEST '+best,'TAP TO PLAY AGAIN'); }
+      }
+    }
+  }
+  X.render(running&&!paused?Math.min(255,acc*tps*0.255|0):255);
+  img.data.set(new Uint8ClampedArray(X.memory.buffer,X.fb_ptr(),img.data.length));
+  cx.putImageData(img,0,0);
+}
+
+// ---- input ----
+const dir=d=>{ if(running&&!paused) X.set_dir(d); };
+const KEYS={ArrowUp:1,KeyW:1,ArrowRight:2,KeyD:2,ArrowDown:3,KeyS:3,ArrowLeft:4,KeyA:4};
+addEventListener('keydown',e=>{
+  if(KEYS[e.code]){ e.preventDefault(); if(!running||paused) start(); dir(KEYS[e.code]); }
+  else if(e.code==='KeyP'||e.code==='Escape') paused?start():pause();
+  else if(e.code==='Space'||e.code==='Enter'){ if(!running||paused) start(); }
+});
+// Swipe: steer continuously while the finger moves; re-anchor after each turn.
+let sx=0,sy=0,tid=null;
+const TH=16;
+stage.addEventListener('pointerdown',e=>{
+  if(!running||paused){ start(); return; }
+  tid=e.pointerId; sx=e.clientX; sy=e.clientY;
+},{passive:true});
+stage.addEventListener('pointermove',e=>{
+  if(e.pointerId!==tid)return;
+  const dx=e.clientX-sx, dy=e.clientY-sy;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<TH)return;
+  dir(Math.abs(dx)>Math.abs(dy)?(dx>0?2:4):(dy>0?3:1));
+  sx=e.clientX; sy=e.clientY;
+},{passive:true});
+addEventListener('pointerup',e=>{ if(e.pointerId===tid) tid=null; });
+// D-pad fires on press, not release - every ms counts.
+document.querySelectorAll('#pad button').forEach(b=>{
+  b.addEventListener('pointerdown',e=>{ e.preventDefault(); if(!running||paused) start(); dir(+b.dataset.d); b.classList.add('on'); buzz(8); });
+  const off=()=>b.classList.remove('on'); b.addEventListener('pointerup',off); b.addEventListener('pointerleave',off);
+});
+const setPad=on=>{ document.body.classList.toggle('pad',on); localStorage.xpad=on?1:0; setTimeout(fit,0); };
+$('tg').onclick=e=>{ e.stopPropagation(); setPad(!document.body.classList.contains('pad')); };
+setPad(localStorage.xpad==='1');
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) pause(); });
+addEventListener('contextmenu',e=>e.preventDefault());
+
+ready.then(()=>{ newGame(); requestAnimationFrame(loop); });
+if('serviceWorker' in navigator) addEventListener('load',()=>navigator.serviceWorker.register('sw.js'));
+})();
+</script>
+</body>
+</html>
