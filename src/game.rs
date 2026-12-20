@@ -12,6 +12,7 @@ pub const EV_GAMEOVER: u32 = 8;
 const BORDER: i32 = 2;
 const WIN_PERCENT: u32 = 75;
 const FREEZE_TICKS: u32 = 14;
+pub const FLASH_LEN: u8 = 12;
 
 #[derive(Clone, Copy)]
 pub struct Ball {
@@ -311,10 +312,17 @@ impl Game {
     fn fill(&mut self) {
         let n = self.grid.len();
         let mut gained = 0u32;
+        // flash > FLASH_LEN means "waiting": the wave reaches cells further
+        // from the player later, giving a ripple outwards.
+        let (ox, oy, w) = (self.x, self.y, self.w);
+        let wave = |i: usize| {
+            let (x, y) = (i as i32 % w, i as i32 / w);
+            (FLASH_LEN as i32 + ((x - ox).abs() + (y - oy).abs()) / 2).min(250) as u8
+        };
         for i in 0..n {
             if self.grid[i] == TRAIL {
                 self.grid[i] = LAND;
-                self.flash[i] = 10;
+                self.flash[i] = wave(i);
                 gained += 1;
             }
         }
@@ -334,7 +342,7 @@ impl Game {
         for i in 0..n {
             if self.grid[i] == SEA && !reach[i] {
                 self.grid[i] = LAND;
-                self.flash[i] = 16;
+                self.flash[i] = wave(i);
                 gained += 1;
             }
         }
