@@ -18,3 +18,7 @@ python3 -m http.server -d dist   # http://localhost:8000
 Deploy: push to `main`; GitHub Actions builds and publishes to GitHub Pages.
 Live at https://xonix.dossing.net (custom domain is set in repo Settings -> Pages;
 GitHub ignores a `CNAME` file for workflow-based deploys).
+
+Link-preview image (`web/og-image.jpg`, 1200x630): regenerate with `./build.sh`,
+`cp tools/og-card.html dist/`, serve `dist/`, and screenshot `/og-card.html` at 1200x630
+once `window.made` resolves. The card drives the real wasm with scripted moves.
