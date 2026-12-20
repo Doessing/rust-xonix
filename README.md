@@ -16,4 +16,5 @@ python3 -m http.server -d dist   # http://localhost:8000
 ```
 
 Deploy: push to `main`; GitHub Actions builds and publishes to GitHub Pages.
-Custom domain: set repo variable `CNAME` (e.g. `xonix.dossing.net`).
+Live at https://xonix.dossing.net (custom domain is set in repo Settings -> Pages;
+GitHub ignores a `CNAME` file for workflow-based deploys).

@@ -26,8 +26,6 @@ jobs:
       - run: wasm-opt --version
       - run: cargo test
       - run: ./build.sh
-        env:
-          CNAME: ${{ vars.CNAME }}
       - uses: actions/upload-pages-artifact@v5
         if: github.event_name != 'pull_request'
         with: { path: dist }

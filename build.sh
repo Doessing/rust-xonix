@@ -14,5 +14,4 @@ else
 fi
 VERSION=$(cat dist/index.html dist/xonix.wasm | sha256sum | cut -c1-10)
 sed -i "s/VERSION/$VERSION/" dist/sw.js
-[ -n "${CNAME:-}" ] && echo "$CNAME" > dist/CNAME
 ls -la dist
